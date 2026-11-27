@@ -1,0 +1,31 @@
+# Dependencies & build output
+node_modules/
+web/dist/
+dist/
+
+# Local runtime database & state
+data/
+*.sqlite
+*.sqlite-wal
+*.sqlite-shm
+*.db
+*.db-wal
+*.db-shm
+
+# Secrets & environment files
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+
+# Logs, OS & editor files
+*.log
+.DS_Store
+Thumbs.db
+*.swp
+*~
+.vscode/
+.idea/

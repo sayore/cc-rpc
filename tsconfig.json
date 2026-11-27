@@ -1,0 +1,7 @@
+{
+  "compilerOptions": {
+    "target": "ESNext", "module": "ESNext", "moduleResolution": "bundler",
+    "strict": true, "noEmit": true, "skipLibCheck": true, "types": ["bun"], "lib": ["ESNext", "DOM"]
+  },
+  "include": ["gateway", "sdk", "generator", "tests", "web/src"]
+}

@@ -1,0 +1,374 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>CC Controller — ComputerCraft 3D &amp; RPC</title>
+  <link rel="stylesheet" href="/assets/styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <span class="dot"></span>
+      <strong>CC Controller</strong>
+      <span id="renderer-badge" class="badge">Init…</span>
+    </div>
+    <nav class="tabs">
+      <button class="tab active" data-view="3d">3D World</button>
+      <button class="tab" data-view="2d">2D Network</button>
+      <button class="tab" data-view="inv">Inventories</button>
+      <button class="tab" data-view="queue">Queue &amp; Logs</button>
+      <button class="tab" data-view="audit">Audit &amp; RPC</button>
+    </nav>
+    <div class="actions">
+      <button id="btn-autopilot" class="btn">Autopilot: OFF</button>
+      <button id="btn-pair" class="btn primary">+ Pair</button>
+      <button id="btn-zones" class="btn">Zones</button>
+      <button id="btn-heal" class="btn" title="Auto-heal poses, then recover stranded turtles: talk to adjacent CC devices and dig through common natural terrain toward known ground">Heal Poses</button>
+      <button id="btn-reconcile" class="btn">Reconcile</button>
+      <label class="btn" title="Upload Minecraft client .jar, Mod .jar, or Resource Pack .zip for real block textures">
+        Textures
+        <input id="tex-upload" type="file" accept=".zip,.jar" style="display:none" />
+      </label>
+      <button id="btn-seed" class="btn">Demo</button>
+      <button id="btn-kill-all" class="btn danger">Kill All</button>
+      <span id="auth-user" class="muted small"></span>
+      <button id="btn-logout" class="btn hidden">Logout</button>
+    </div>
+  </header>
+
+  <main class="layout">
+    <section class="stage">
+      <!-- 3D View -->
+      <div id="view-3d" class="view active">
+        <div id="canvas-wrap"></div>
+        <div id="alerts-bar" class="alerts-bar"></div>
+        <div id="hover-bubble" class="hover-bubble hidden"></div>
+        <div id="ctx-menu" class="ctx-menu hidden"></div>
+        <div class="hud-hint">
+          <span id="origin-hud">Origin: 0, 0, 0</span> · Drag: Orbit · Right-click Turtle/Block: Actions · Hover: Network Bubble
+        </div>
+      </div>
+
+      <!-- 2D Network View -->
+      <div id="view-2d" class="view">
+        <div class="panel-header">
+          <h2>Computers, Turtles &amp; Visible Peripheral Networks</h2>
+          <span id="device-summary" class="muted"></span>
+        </div>
+        <div id="network-grid" class="network-grid"></div>
+      </div>
+
+      <!-- Inventories View -->
+      <div id="view-inv" class="view">
+        <div class="panel-header">
+          <h2>Scanned Inventories (Turtles, Chests &amp; Peripherals)</h2>
+          <div style="display:flex;gap:8px;align-items:center">
+            <input id="inv-search" placeholder="Search item (e.g. diamond, iron)…" style="width:240px" />
+            <button id="btn-refresh-inv" class="btn">Refresh</button>
+          </div>
+        </div>
+        <div id="inv-grid" class="network-grid"></div>
+      </div>
+
+      <!-- Queue & Filtered Logs View -->
+      <div id="view-queue" class="view">
+        <div class="panel-header">
+          <h2>Parallel Fleet Task Queue &amp; Live Filtered Logs</h2>
+          <div style="display:flex;gap:6px;align-items:center">
+            <select id="log-cat" style="width:120px">
+              <option value="">All Categories</option>
+              <option value="queue">queue</option>
+              <option value="fuel">fuel</option>
+              <option value="craft">craft</option>
+              <option value="mine">mine</option>
+              <option value="forestry">forestry</option>
+              <option value="logistics">logistics</option>
+              <option value="nav">nav</option>
+            </select>
+            <select id="log-lvl" style="width:100px">
+              <option value="">All Levels</option>
+              <option value="info">info</option>
+              <option value="warn">warn</option>
+              <option value="error">error</option>
+            </select>
+            <input id="log-q" placeholder="Filter device/text…" style="width:160px" />
+            <button id="btn-push-display" class="btn primary">Apply to DomainControllView</button>
+          </div>
+        </div>
+        <div class="network-grid" style="grid-template-columns:1fr 1fr">
+          <div class="net-card">
+            <h4 style="margin:0 0 8px">Active &amp; Recent Fleet Tasks (DAG Queue)</h4>
+            <div id="queue-list" class="device-list"></div>
+          </div>
+          <div class="net-card">
+            <h4 style="margin:0 0 8px">Filtered Fleet Log</h4>
+            <div id="log-list" class="rpc-out" style="max-height:520px"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Audit & RPC View -->
+      <div id="view-audit" class="view">
+        <div class="panel-header">
+          <h2>Recent RPC Audit Log</h2>
+          <button id="btn-refresh-audit" class="btn">Refresh</button>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr><th>Time</th><th>Actor</th><th>Device</th><th>Method</th><th>Status</th><th>Duration</th></tr>
+            </thead>
+            <tbody id="audit-tbody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <aside class="sidebar">
+      <div class="sidebar-section">
+        <h3>Devices</h3>
+        <div id="device-list" class="device-list"></div>
+      </div>
+
+      <div id="inspector" class="sidebar-section hidden">
+        <div class="inspector-head">
+          <h3 id="ins-name">—</h3>
+          <span id="ins-status" class="pill">offline</span>
+        </div>
+        <div id="ins-meta" class="muted small"></div>
+
+        <div class="sub-block">
+          <h4>Position &amp; Facing</h4>
+          <div class="pos-grid">
+            <label>X <input id="ins-x" type="number" step="1" /></label>
+            <label>Y <input id="ins-y" type="number" step="1" /></label>
+            <label>Z <input id="ins-z" type="number" step="1" /></label>
+            <label>Dir
+              <select id="ins-facing">
+                <option value="north">North (-Z)</option>
+                <option value="east">East (+X)</option>
+                <option value="south">South (+Z)</option>
+                <option value="west">West (-X)</option>
+              </select>
+            </label>
+          </div>
+          <button id="btn-save-pos" class="btn full">Save Position</button>
+        </div>
+
+        <div id="turtle-controls" class="sub-block hidden">
+          <h4>Turtle Quick Control</h4>
+          <div class="dpad">
+            <button class="btn" data-rpc="turtle.turnLeft">↶ Left</button>
+            <button class="btn" data-rpc="turtle.forward">↑ Fwd</button>
+            <button class="btn" data-rpc="turtle.turnRight">↷ Right</button>
+            <button class="btn" data-rpc="turtle.up">▲ Up</button>
+            <button class="btn" data-rpc="turtle.back">↓ Back</button>
+            <button class="btn" data-rpc="turtle.down">▼ Down</button>
+          </div>
+          <div class="dpad" style="margin-top:6px">
+            <button class="btn" data-rpc="turtle.inspectUp">Scan Up</button>
+            <button class="btn" data-rpc="turtle.inspect">Scan Fwd</button>
+            <button class="btn" data-rpc="turtle.inspectDown">Scan Down</button>
+          </div>
+
+          <h4 style="margin-top:10px">A* Navigation &amp; Ore Mining</h4>
+          <div class="pos-grid">
+            <label>Goal X <input id="nav-x" type="number" step="1" value="0" /></label>
+            <label>Goal Y <input id="nav-y" type="number" step="1" value="0" /></label>
+            <label>Goal Z <input id="nav-z" type="number" step="1" value="-4" /></label>
+            <label class="small" style="justify-content:center;flex-direction:row;align-items:center;gap:4px">
+              <input id="nav-scan" type="checkbox" checked style="width:auto" /> Scan
+            </label>
+          </div>
+          <div class="dpad" style="margin-top:4px">
+            <button id="btn-preview-path" class="btn">A* Preview</button>
+            <button id="btn-navigate" class="btn primary">Navigate</button>
+            <button id="btn-stop-nav" class="btn danger">Stop</button>
+          </div>
+          <div class="pos-grid" style="margin-top:4px">
+            <button id="btn-scan-360" class="btn">360° Scan</button>
+            <button id="btn-mine-ores" class="btn primary">Mine Ores</button>
+          </div>
+          <div class="pos-grid" style="margin-top:4px">
+            <button id="btn-calibrate-gps" class="btn">Calibrate GPS</button>
+            <button id="btn-open-prog" class="btn">Assign Program…</button>
+          </div>
+          <button id="btn-refuel" class="btn full">Refuel at Coal Source (5k–10k)</button>
+          <div class="pos-grid" style="margin-top:4px">
+            <button id="btn-order-furnace" class="btn">Order Furnace</button>
+            <button id="btn-order-chest" class="btn">Order Chest</button>
+          </div>
+          <div id="nav-status" class="muted small"></div>
+        </div>
+
+        <div class="sub-block">
+          <div class="inspector-head">
+            <h4>Inventory</h4>
+            <button id="btn-scan-inv" class="btn" style="padding:3px 8px;font-size:11px">Scan</button>
+          </div>
+          <div id="ins-inv" class="chip-list"><span class="muted small">not scanned</span></div>
+        </div>
+
+        <div class="sub-block">
+          <h4>Run RPC</h4>
+          <input id="rpc-method" placeholder="e.g. peripheral.getNames" />
+          <input id="rpc-params" placeholder='JSON params, e.g. ["left", true]' />
+          <button id="btn-run-rpc" class="btn primary full">Execute</button>
+          <pre id="rpc-output" class="rpc-out"></pre>
+        </div>
+
+        <div class="sub-block">
+          <button id="btn-revoke" class="btn danger full">Revoke Token &amp; Disconnect</button>
+        </div>
+      </div>
+    </aside>
+  </main>
+
+  <!-- 6-Digit Pairing Modal -->
+  <div id="pair-modal" class="modal hidden">
+    <div class="modal-card">
+      <div class="modal-head">
+        <h3>Pair Computer / Turtle</h3>
+        <button id="btn-close-pair" class="btn">✕</button>
+      </div>
+      <p class="muted small">
+        On the ComputerCraft computer, run:<br />
+        <code id="install-cmd">wget run https://HOST/agent.lua</code>
+      </p>
+      <div id="pending-pairings" class="pending-list"></div>
+      <div class="form-row">
+        <label>6-Digit Code</label>
+        <input id="pair-code" maxlength="6" placeholder="123456" />
+      </div>
+      <div class="form-row">
+        <label>Device Name</label>
+        <input id="pair-name" placeholder="factory-01" />
+      </div>
+      <div class="form-row">
+        <label>Server Namespace</label>
+        <input id="pair-server" value="default" />
+      </div>
+      <div id="pair-msg" class="small"></div>
+      <button id="btn-approve-pair" class="btn primary full">Approve &amp; Issue Long-Term Token</button>
+    </div>
+  </div>
+
+  <!-- Program Assignment Modal -->
+  <div id="prog-modal" class="modal hidden">
+    <div class="modal-card">
+      <div class="modal-head">
+        <h3>Assign Program — <span id="prog-device-name"></span></h3>
+        <button id="btn-close-prog" class="btn">✕</button>
+      </div>
+      <div class="form-row">
+        <label>Program</label>
+        <select id="prog-kind">
+          <option value="forestry">Forestry (16-Block Wood Farm + Edge Furnace &amp; Chests)</option>
+          <option value="surface-discovery">Surface Discovery (Find Tree Spots)</option>
+          <option value="cave-discovery">Cave Discovery (3D Frontier Ore Scanner)</option>
+          <option value="plantation">Plantation Turtle (Auto Tree Farm)</option>
+          <option value="charcoal-smelt">Charcoal Smelter (Logs → Furnace → Charcoal)</option>
+          <option value="deploy-chest">Delivery: Deploy Coal Chest (+10 Cobble Marker)</option>
+          <option value="deploy-gps-tower">Deploy GPS Tower (4 Computers + 4 Modems)</option>
+          <option value="area-scan">Area Scan (3D World Scanner)</option>
+          <option value="strip-mine">Strip Mine (Parallel Tunnels + Ore Scan)</option>
+          <option value="mine-ores">Mine Known Ores (A* Vein Miner)</option>
+          <option value="custom-lua">Custom Lua Script (Sandboxed on Turtle)</option>
+        </select>
+      </div>
+      <div id="prog-reqs" class="sub-block" style="margin-top:0"></div>
+      <div id="prog-params-area" class="pos-grid hidden">
+        <label>Radius <input id="prog-radius" type="number" value="4" min="1" max="20" /></label>
+        <label>Height / Spacing <input id="prog-height" type="number" value="4" min="1" max="8" /></label>
+      </div>
+      <div id="prog-params-strip" class="pos-grid hidden">
+        <label>Tunnel Length <input id="prog-length" type="number" value="8" min="1" max="64" /></label>
+        <label>Branches <input id="prog-branches" type="number" value="2" min="1" max="8" /></label>
+      </div>
+      <div id="prog-params-deploy" class="pos-grid hidden">
+        <label>Chest X <input id="prog-dx" type="number" value="0" /></label>
+        <label>Chest Y <input id="prog-dy" type="number" value="0" /></label>
+        <label>Chest Z <input id="prog-dz" type="number" value="0" /></label>
+        <button id="btn-suggest-chest" class="btn" type="button">Use Traffic Suggestion</button>
+      </div>
+      <div id="prog-params-lua" class="form-row hidden">
+        <label>Lua Code</label>
+        <textarea id="prog-lua-code" rows="6" placeholder="for i = 1, 4 do&#10;  turtle.forward()&#10;  turtle.turnRight()&#10;end"></textarea>
+      </div>
+      <div id="prog-msg" class="small muted"></div>
+      <button id="btn-run-prog" class="btn primary full">Run Program</button>
+    </div>
+  </div>
+
+  <!-- Protected Zones Modal -->
+  <div id="zones-modal" class="modal hidden">
+    <div class="modal-card">
+      <div class="modal-head">
+        <h3>Protected Zones (No-Dig / No-Entry)</h3>
+        <button id="btn-close-zones" class="btn">✕</button>
+      </div>
+      <div id="zones-list" class="device-list"></div>
+      <div class="form-row">
+        <label>Zone Name</label>
+        <input id="zone-name" placeholder="My Base" />
+      </div>
+      <div class="form-row">
+        <label>Mode</label>
+        <select id="zone-mode">
+          <option value="no-modify">no-modify (Turtles may pass, never dig/place)</option>
+          <option value="no-entry">no-entry (Completely forbidden for A*)</option>
+          <option value="plantation">plantation (Tree farm area)</option>
+        </select>
+      </div>
+      <div class="pos-grid">
+        <label>Min X <input id="z-min-x" type="number" value="-5" /></label>
+        <label>Max X <input id="z-max-x" type="number" value="5" /></label>
+        <label>Min Y <input id="z-min-y" type="number" value="-2" /></label>
+        <label>Max Y <input id="z-max-y" type="number" value="10" /></label>
+        <label>Min Z <input id="z-min-z" type="number" value="-5" /></label>
+        <label>Max Z <input id="z-max-z" type="number" value="5" /></label>
+      </div>
+      <button id="btn-add-zone" class="btn primary full">Add Protected Zone</button>
+    </div>
+  </div>
+
+  <!-- Map Reconciliation Modal -->
+  <div id="reconcile-modal" class="modal hidden">
+    <div class="modal-card" style="width:480px">
+      <div class="modal-head">
+        <h3>Map Reconciliation (Frames &amp; Patch Matching)</h3>
+        <button id="btn-close-reconcile" class="btn">✕</button>
+      </div>
+      <p class="muted small">
+        Unanchored turtles scan into their own local frame until anchored by GPS, an adjacent PC (<code>getID()</code>), or a confirmed patch match.
+      </p>
+      <div id="reconcile-frames" class="device-list"></div>
+      <div id="reconcile-candidates" class="device-list"></div>
+      <div id="reconcile-msg" class="small muted"></div>
+    </div>
+  </div>
+
+  <!-- Login Gate Modal -->
+  <div id="login-modal" class="modal hidden">
+    <div class="modal-card">
+      <div class="modal-head">
+        <h3>Sign in to CC Controller</h3>
+      </div>
+      <div id="login-pass-box" class="form-row">
+        <label>Username</label>
+        <input id="login-user" autocomplete="username" placeholder="admin" />
+        <label>Password</label>
+        <input id="login-pass" type="password" autocomplete="current-password" placeholder="••••••••" />
+        <button id="btn-login-submit" class="btn primary full">Sign In</button>
+      </div>
+      <a id="btn-oidc-login" href="/auth/oidc/login" class="btn full hidden" style="text-align:center;text-decoration:none">
+        Sign in with Keycloak (OIDC)
+      </a>
+      <div id="login-msg" class="small" style="color:var(--danger)"></div>
+    </div>
+  </div>
+
+  <script type="module" src="/assets/main.js"></script>
+</body>
+</html>

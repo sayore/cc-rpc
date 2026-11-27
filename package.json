@@ -1,0 +1,35 @@
+{
+  "name": "cc-rpc",
+  "version": "0.1.0",
+  "description": "Generic Lua RPC runtime, Bun fleet gateway, TypeScript SDK, and 3D WebGPU/WebGL UI for CC:Tweaked computers and turtles",
+  "license": "MIT",
+  "keywords": [
+    "computercraft",
+    "cc-tweaked",
+    "minecraft",
+    "lua",
+    "rpc",
+    "bun",
+    "typescript",
+    "threejs",
+    "webgpu"
+  ],
+  "type": "module",
+  "scripts": {
+    "start": "bun gateway/server.ts",
+    "cc": "bun cli/cc.ts",
+    "build:web": "bun build web/src/main.ts --outdir web/dist --target browser --minify",
+    "generate:types": "bun generator/cctweaked.ts",
+    "test": "bun test && lua tests/rpc_test.lua",
+    "typecheck": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "@types/bun": "latest",
+    "@types/three": "^0.187.0",
+    "typescript": "latest"
+  },
+  "dependencies": {
+    "fflate": "^0.8.3",
+    "three": "^0.187.0"
+  }
+}

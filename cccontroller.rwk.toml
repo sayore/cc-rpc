@@ -1,0 +1,43 @@
+# Regelwerk domain manifest for cccontroller
+# Import with: regelwerk domain import cccontroller.rwk.toml --realm <your-realm>
+
+[realm]
+name = "cccontroller"
+display_name = "CC Controller"
+
+[[tenants]]
+name = "prod"
+display_name = "Production"
+
+[[subjects]]
+kind = "service"
+name = "regelwerk:cccontroller"
+display_name = "CC Controller Gateway Service"
+
+[[capabilities]]
+domain = "cccontroller"
+action = "cccontroller.ui.view"
+description = "View computers, turtles, topology, and 3D world map"
+
+[[capabilities]]
+domain = "cccontroller"
+action = "cccontroller.device.pair"
+description = "Approve 6-digit pairing codes and register new CC devices"
+
+[[capabilities]]
+domain = "cccontroller"
+action = "cccontroller.device.control"
+description = "Execute RPC methods on paired CC computers and turtles"
+
+[[capabilities]]
+domain = "cccontroller"
+action = "cccontroller.device.admin"
+description = "Revoke device tokens, edit positions, and trigger emergency kill-all"
+
+[[grants]]
+effect = "allow"
+subject = "service:regelwerk:cccontroller"
+action = "regelwerk.check"
+resource = "*"
+tenant = "prod"
+description = "Allow CC Controller gateway to query Regelwerk decisions"
